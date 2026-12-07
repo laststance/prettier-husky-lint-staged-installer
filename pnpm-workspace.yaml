@@ -1,0 +1,28 @@
+packages:
+  - .
+
+allowBuilds:
+  unrs-resolver: true
+
+# Supply-chain security
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - next
+  - react
+  - react-dom
+  - '@types/react'
+  - '@types/react-dom'
+  - typescript
+  - vite
+  - vitest
+  - '@vitejs/plugin-react'
+  - eslint
+  - prettier
+  - tailwindcss
+  - '@tanstack/react-query'
+  - zod
+  - react-hook-form
+  - eslint-config-ts-prefixer
+  - '@laststance/redux-storage-middleware'
+  - '@laststance/react-next-eslint-plugin'
+verifyStoreIntegrity: true
