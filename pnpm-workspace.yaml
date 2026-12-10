@@ -4,6 +4,10 @@ packages:
 allowBuilds:
   unrs-resolver: true
 
+overrides:
+  # Aikido Safe Chain requires package downloads to be at least 48 hours old.
+  vite: 8.4.1
+
 # Supply-chain security
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
