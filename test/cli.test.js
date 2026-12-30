@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { $ } from 'execa'
 import { expect, describe, it, vi, beforeEach, afterEach } from 'vitest'
 
 // Mock dependencies
@@ -45,6 +46,7 @@ describe('CLI Tests', () => {
   beforeEach(() => {
     // Reset all mocks
     vi.resetAllMocks()
+    vi.resetModules()
 
     // Mock process.exit to prevent tests from exiting
     vi.spyOn(process, 'exit').mockImplementation(() => undefined)
@@ -55,6 +57,7 @@ describe('CLI Tests', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
   })
 
   it('templates should exist in the correct location', () => {
@@ -96,6 +99,124 @@ describe('CLI Tests', () => {
     expect(copyFileSync).toHaveBeenCalledWith(
       expect.stringContaining('templates/.prettierignore'),
       './.prettierignore',
+    )
+  })
+
+  describe('package manager detection', () => {
+    const freshPackage = {
+      name: 'claudia',
+      version: '1.0.0',
+      scripts: { test: 'echo test' },
+      license: 'ISC',
+    }
+
+    const setupProject = (files, manifest, userAgent) => {
+      existsSync.mockImplementation((path) => files.includes(path))
+      readFile.mockImplementation(async (path) =>
+        path === 'package.json' ? JSON.stringify(manifest) : 'npm test',
+      )
+      writeFile.mockResolvedValue()
+      vi.stubEnv('npm_config_user_agent', userAgent)
+    }
+
+    const commands = () => $.mock.calls.map(([parts]) => parts.join(''))
+
+    it('installs after pnpm init even without a lockfile or dependency fields', async () => {
+      setupProject(
+        ['package.json'],
+        freshPackage,
+        'pnpm/10.0.0 npm/? node/v24.0.0',
+      )
+      await import('../bin/cli.js')
+      expect(commands()).toEqual([
+        'pnpm install --save-dev husky lint-staged prettier',
+        'pnpm exec husky init',
+        'pnpm install',
+      ])
+      expect(writeFile).toHaveBeenCalledWith(
+        '.husky/pre-commit',
+        'pnpm lint-staged',
+        'utf8',
+      )
+      expect(copyFileSync).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+      [
+        'npm',
+        'npm/11.0.0 node/v24.0.0',
+        'npm install --save-dev husky lint-staged prettier',
+        'npx lint-staged',
+      ],
+      [
+        'bun',
+        'bun/1.2.0',
+        'bun install -D husky lint-staged prettier',
+        'bunx lint-staged',
+      ],
+    ])(
+      'uses %s invocation for other lockfile-free projects',
+      async (_name, agent, install, hook) => {
+        setupProject(['package.json'], freshPackage, agent)
+        await import('../bin/cli.js')
+        expect(commands()[0]).toBe(install)
+        expect(writeFile).toHaveBeenCalledWith(
+          '.husky/pre-commit',
+          hook,
+          'utf8',
+        )
+      },
+    )
+
+    it('honors a manifest packageManager over the invoking manager', async () => {
+      setupProject(
+        ['package.json'],
+        { ...freshPackage, packageManager: 'pnpm@11.25.0' },
+        'npm/11.0.0',
+      )
+      await import('../bin/cli.js')
+      expect(commands()[0]).toBe(
+        'pnpm install --save-dev husky lint-staged prettier',
+      )
+    })
+
+    it.each([
+      [
+        'package-lock.json',
+        'npm install --save-dev husky lint-staged prettier',
+      ],
+      ['pnpm-lock.yaml', 'pnpm install --save-dev husky lint-staged prettier'],
+      ['bun.lockb', 'bun install -D husky lint-staged prettier'],
+      ['bun.lock', 'bun install -D husky lint-staged prettier'],
+    ])(
+      'preserves detection of an existing %s before the invoking manager',
+      async (lock, install) => {
+        setupProject(['package.json', lock], freshPackage, 'yarn/4.0.0')
+        await import('../bin/cli.js')
+        expect(commands()[0]).toBe(install)
+      },
+    )
+
+    it.each([
+      [[], freshPackage, 'pnpm/10.0.0'],
+      [['package.json', 'yarn.lock'], freshPackage, 'npm/11.0.0'],
+      [
+        ['package.json'],
+        { ...freshPackage, packageManager: 'yarn@4.0.0' },
+        'npm/11.0.0',
+      ],
+      [['package.json'], freshPackage, undefined],
+    ])(
+      'still rejects unsupported or unidentified projects (%j)',
+      async (files, manifest, agent) => {
+        setupProject(files, manifest, agent)
+        vi.spyOn(process, 'exit').mockImplementation(() => {
+          throw new Error('exit')
+        })
+        await expect(import('../bin/cli.js')).rejects.toThrow('exit')
+        expect($).not.toHaveBeenCalled()
+        expect(copyFileSync).not.toHaveBeenCalled()
+      },
     )
   })
 
