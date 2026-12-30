@@ -19,18 +19,36 @@ const p = spinner()
 intro('Installing via husky, prettier, lint-staged...')
 p.start()
 
-let precommitFileBody
+// Existing lockfiles identify the project's package manager. For a newly
+// initialized project, fall back to its manifest or the invoking package manager
+// (for example pnpm dlx, before pnpm has created a lockfile).
+let packageManager
 if (existsSync('package-lock.json')) {
+  packageManager = 'npm'
+} else if (existsSync('pnpm-lock.yaml')) {
+  packageManager = 'pnpm'
+} else if (existsSync('bun.lockb') || existsSync('bun.lock')) {
+  packageManager = 'bun'
+} else if (!existsSync('yarn.lock') && existsSync('package.json')) {
+  const manifest = JSON.parse(await readFile('package.json', 'utf8'))
+  packageManager =
+    (typeof manifest.packageManager === 'string'
+      ? manifest.packageManager.split('@')[0]
+      : undefined) || process.env.npm_config_user_agent?.split('/')[0]
+}
+
+let precommitFileBody
+if (packageManager === 'npm') {
   precommitFileBody = 'npx lint-staged'
   await $`npm install --save-dev husky lint-staged prettier`
   await $`npx husky init`
   await $`npm install` // to refrect package.json
-} else if (existsSync('pnpm-lock.yaml')) {
+} else if (packageManager === 'pnpm') {
   precommitFileBody = 'pnpm lint-staged'
   await $`pnpm install --save-dev husky lint-staged prettier`
   await $`pnpm exec husky init`
   await $`pnpm install` // to refrect package.json
-} else if (existsSync('bun.lockb')) {
+} else if (packageManager === 'bun') {
   precommitFileBody = 'bunx lint-staged'
   await $`bun install -D husky lint-staged prettier`
   await $`bunx husky init`
