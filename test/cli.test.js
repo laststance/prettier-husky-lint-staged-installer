@@ -3,8 +3,9 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { spinner } from '@clack/prompts'
 import { $ } from 'execa'
-import { expect, describe, it, vi, beforeEach, afterEach } from 'vitest'
+import { expect, describe, it, test, vi, beforeEach, afterEach } from 'vitest'
 
 // Mock dependencies
 vi.mock('node:fs', () => ({
@@ -19,10 +20,6 @@ vi.mock('node:fs/promises', () => ({
   writeFile: vi.fn(),
 }))
 
-vi.mock('node:child_process', () => ({
-  execSync: vi.fn(),
-}))
-
 vi.mock('execa', () => ({
   $: vi.fn(async () => Promise.resolve()),
 }))
@@ -34,6 +31,7 @@ vi.mock('@clack/prompts', () => ({
     start: vi.fn(),
     stop: vi.fn(),
     message: vi.fn(),
+    error: vi.fn(),
   })),
 }))
 
@@ -84,7 +82,7 @@ describe('CLI Tests', () => {
       return false
     })
 
-    readFile.mockResolvedValue('test data')
+    readFile.mockResolvedValue(JSON.stringify({ name: 'test-project' }))
     writeFile.mockResolvedValue()
 
     // Import the CLI module
@@ -217,6 +215,78 @@ describe('CLI Tests', () => {
         expect($).not.toHaveBeenCalled()
         expect(copyFileSync).not.toHaveBeenCalled()
       },
+    )
+  })
+
+  test('adds prettier settings to package.json and keeps what the project already has', async () => {
+    // Arrange
+    existsSync.mockImplementation((path) => path === 'pnpm-lock.yaml')
+    readFile.mockResolvedValue(`{
+\t"name": "claudia",
+\t"scripts": {
+\t\t"test": "vitest"
+\t},
+\t"lint-staged": {
+\t\t"*.ts": "eslint --fix"
+\t}
+}
+`)
+
+    // Act
+    await import('../bin/cli.js')
+
+    // Assert
+    expect(writeFile).toHaveBeenCalledWith(
+      'package.json',
+      `{
+\t"name": "claudia",
+\t"scripts": {
+\t\t"test": "vitest",
+\t\t"prettier": "prettier --ignore-unknown --write ."
+\t},
+\t"lint-staged": {
+\t\t"*.ts": "eslint --fix",
+\t\t"*": "prettier --ignore-unknown --write"
+\t}
+}
+`,
+      'utf8',
+    )
+  })
+
+  test('installs with pnpm when only devEngines names the package manager', async () => {
+    // Arrange
+    existsSync.mockImplementation((path) => path === 'package.json')
+    readFile.mockResolvedValue(
+      JSON.stringify({
+        name: 'claudia',
+        devEngines: { packageManager: { name: 'pnpm', version: '^11.0.0' } },
+      }),
+    )
+    vi.stubEnv('npm_config_user_agent', undefined)
+
+    // Act
+    await import('../bin/cli.js')
+
+    // Assert
+    expect($.mock.calls[0][0].join('')).toBe(
+      'pnpm install --save-dev husky lint-staged prettier',
+    )
+  })
+
+  test('tells the user why nothing was installed in a yarn project', async () => {
+    // Arrange
+    existsSync.mockImplementation((path) => path === 'yarn.lock')
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('exit')
+    })
+
+    // Act
+    await expect(import('../bin/cli.js')).rejects.toThrow('exit')
+
+    // Assert
+    expect(spinner.mock.results[0].value.error).toHaveBeenCalledWith(
+      'This project only support npm/pnpm/bun project.',
     )
   })
 
