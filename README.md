@@ -1,4 +1,7 @@
 [![Prettier](https://github.com/laststance/prettier-husky-lint-staged-installer/actions/workflows/prettier.yml/badge.svg)](https://github.com/laststance/prettier-husky-lint-staged-installer/actions/workflows/prettier.yml)
+<!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
+[![All Contributors](https://img.shields.io/badge/all_contributors-1-orange.svg?style=flat-square)](#contributors-)
+<!-- ALL-CONTRIBUTORS-BADGE:END -->
 [![Lint](https://github.com/laststance/prettier-husky-lint-staged-installer/actions/workflows/lint.yml/badge.svg)](https://github.com/laststance/prettier-husky-lint-staged-installer/actions/workflows/lint.yml)
 
 ## prettier-husky-lint-staged-installer
@@ -50,6 +53,21 @@ bunx prettier-husky-lint-staged-installer
 ## Contributors ✨
 
 Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/docs/en/emoji-key)):
+<!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
+<!-- prettier-ignore-start -->
+<!-- markdownlint-disable -->
+<table>
+  <tbody>
+    <tr>
+      <td align="center" valign="top" width="14.28%"><a href="http://bztg.org"><img src="https://avatars.githubusercontent.com/u/105868116?v=4&size=100" width="100px" height="100px" alt="半丈天高"/><br /><sub><b>半丈天高</b></sub></a><br /><a href="https://github.com/laststance/prettier-husky-lint-staged-installer/commits?author=bytedot" title="Code">💻</a></td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- markdownlint-restore -->
+<!-- prettier-ignore-end -->
+
+<!-- ALL-CONTRIBUTORS-LIST:END -->
 
 <!-- ALL-CONTRIBUTORS-LIST:START - Do not remove or modify this section -->
 <!-- prettier-ignore-start -->
