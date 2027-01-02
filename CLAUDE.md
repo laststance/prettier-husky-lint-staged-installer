@@ -1,0 +1,1 @@
+- **Release**: bump `version` in `package.json`, commit with the message `release vX.Y.Z`, push to `main`; that commit message triggers `release.yml` to publish to npm.
