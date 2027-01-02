@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-import { execSync } from 'node:child_process'
 import { existsSync, copyFileSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -31,10 +30,12 @@ if (existsSync('package-lock.json')) {
   packageManager = 'bun'
 } else if (!existsSync('yarn.lock') && existsSync('package.json')) {
   const manifest = JSON.parse(await readFile('package.json', 'utf8'))
+  // npm allows devEngines.packageManager to be one object or an array
+  const [devEngine] = [manifest.devEngines?.packageManager].flat()
   packageManager =
     (typeof manifest.packageManager === 'string'
       ? manifest.packageManager.split('@')[0]
-      : undefined) || process.env.npm_config_user_agent?.split('/')[0]
+      : devEngine?.name) || process.env.npm_config_user_agent?.split('/')[0]
 }
 
 let precommitFileBody
@@ -54,16 +55,33 @@ if (packageManager === 'npm') {
   await $`bunx husky init`
   await $`bun install` // to refrect package.json
 } else {
-  p.stop()
-  p.message('This project only support npm/pnpm/bun project.')
+  // error() stops the spinner and prints. message() after stop() prints nothing.
+  p.error('This project only support npm/pnpm/bun project.')
   outro('Finished.')
   process.exit(0)
 }
 p.stop()
 intro('Configration...')
 p.start()
-execSync('npm pkg set lint-staged.*="prettier --ignore-unknown --write"')
-execSync('npm pkg set scripts.prettier="prettier --ignore-unknown --write ."')
+// Edit package.json here, not with `npm pkg set`: npm throws EBADDEVENGINES when
+// devEngines.packageManager names pnpm, and `pnpm init` writes that field.
+const manifestText = await readFile('package.json', 'utf8')
+const installedManifest = JSON.parse(manifestText)
+installedManifest['lint-staged'] = {
+  ...installedManifest['lint-staged'],
+  '*': 'prettier --ignore-unknown --write',
+}
+installedManifest.scripts = {
+  ...installedManifest.scripts,
+  prettier: 'prettier --ignore-unknown --write .',
+}
+// Keep the indent the project already uses
+const indent = manifestText.match(/^[ \t]+(?=")/m)?.[0] ?? 2
+await writeFile(
+  'package.json',
+  `${JSON.stringify(installedManifest, null, indent)}\n`,
+  'utf8',
+)
 // Copy .prettierignore to user's directory
 try {
   copyFileSync(join(TEMPLATES_DIR, '.prettierignore'), './.prettierignore')
